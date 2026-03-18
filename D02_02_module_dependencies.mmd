@@ -1,0 +1,45 @@
+flowchart TB
+    INIT["__init__.py<br/>直接导入 server/server.py 与 server/context.py<br/>懒加载 client/"]
+    DEPS["dependencies.py<br/>重导出 server/dependencies.py"]
+
+    SRV["server/server.py<br/>FastMCP 核心<br/>继承 AggregateProvider + Mixins"]
+    CTX["server/context.py<br/>Context"]
+    LL["server/low_level.py<br/>LowLevelServer → mcp (python-sdk)"]
+
+    MIXINS["mixins/<br/>lifespan.py / mcp_operations.py / transport.py"]
+    PROVIDERS["providers/<br/>base.py / aggregate.py / local_provider/<br/>fastmcp_provider.py / proxy.py / openapi/"]
+    RUNTIME["server/middleware/ / server/auth/ / server/transforms/"]
+
+    COMPONENTS["组件模块"]
+    TOOLS["tools/<br/>tool.py / function_tool.py / function_parsing.py"]
+    RESOURCES["resources/<br/>resource.py / function_resource.py / template.py"]
+    PROMPTS["prompts/<br/>prompt.py / function_prompt.py"]
+
+    SCHEMA["Schema 与序列化<br/>utilities/json_schema.py / pydantic"]
+    DI["DI 与类型工具<br/>server/dependencies.py / dependencies.py<br/>uncalled-for / utilities/types.py"]
+    UCOMP["通用组件基类<br/>utilities/components.py"]
+
+    INIT --> SRV
+    INIT --> CTX
+    INIT -.-> CLIENT["client/"]
+    DEPS --> DI
+
+    SRV --> MIXINS
+    SRV --> PROVIDERS
+    SRV --> RUNTIME
+    SRV --> LL
+    SRV --> COMPONENTS
+
+    CTX --> SRV
+    COMPONENTS --> TOOLS
+    COMPONENTS --> RESOURCES
+    COMPONENTS --> PROMPTS
+
+    TOOLS --> SCHEMA
+    TOOLS --> DI
+    TOOLS --> UCOMP
+    RESOURCES --> UCOMP
+    RESOURCES --> DI
+    PROMPTS --> UCOMP
+    PROMPTS --> DI
+    PROMPTS --> SCHEMA

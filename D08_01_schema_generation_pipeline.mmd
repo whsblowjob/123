@@ -1,0 +1,51 @@
+flowchart TD
+    A["原始函数 fn"] --> B["预处理"]
+
+    subgraph 预处理
+        B --> B1["可调用类 → fn.__call__"]
+        B1 --> B2["staticmethod → fn.__func__"]
+        B2 --> B3["transform_context_annotations(fn)<br/>Context 参数 → CurrentContext()/OptionalCurrentContext()"]
+        B3 --> B4["without_injected_parameters(fn)<br/>移除 DI 参数 → wrapper_fn"]
+        B4 --> B5["create_function_without_params()<br/>(如有 exclude_args)"]
+    end
+
+    B5 --> C["输入 Schema 生成"]
+    subgraph 输入Schema生成
+        C --> C1["get_cached_typeadapter(wrapper_fn)"]
+        C1 --> C2["input_type_adapter.json_schema()"]
+        C2 --> C3["compress_schema(schema,<br/>prune_params, prune_titles=True)"]
+    end
+
+    B3 --> D["输出 Schema 生成"]
+    subgraph 输出Schema生成
+        D --> D1["获取 return annotation"]
+        D1 --> D2{"annotation 是字符串?"}
+        D2 -- "是" --> D3["get_type_hints(fn, include_extras=True)<br/>解析延迟注解"]
+        D2 -- "否" --> D4["使用原始注解"]
+        D3 --> D5{"类型是 empty/None/Any?"}
+        D4 --> D5
+        D5 -- "是" --> D6["output_schema = None"]
+        D5 -- "否" --> D7["Prefab 类型检查<br/>_contains_prefab_type()"]
+        D7 --> D8["replace_type()<br/>Image / Audio / File / ToolResult<br/>TextContent / ImageContent / AudioContent<br/>ResourceLink / EmbeddedResource<br/>→ _UnserializableType"]
+        D8 --> D9["get_cached_typeadapter(clean_type)<br/>.json_schema(mode='serialization')"]
+        D9 --> D10{"_is_object_schema(schema)?"}
+        D10 -- "是" --> D11["使用 base_schema"]
+        D10 -- "否" --> D12["_WrappedResult[T]<br/>生成包装 schema<br/>设置 x-fastmcp-wrap-result"]
+        D11 --> D13["compress_schema(output_schema, prune_titles=True)"]
+        D12 --> D13
+    end
+
+    D9 -.-> E{"PydanticSchemaGenerationError?"}
+    E -- "包含 _UnserializableType" --> D6
+    E -- "其他错误" --> F["logger.debug() + output_schema = None"]
+
+    C3 --> G["返回 ParsedFunction"]
+    D6 --> G
+    D13 --> G
+    F --> G
+
+    G["ParsedFunction(fn, name, description,<br/>input_schema, output_schema, return_type)"]
+
+    style A fill:#e1f5fe,color:#1e293b
+    style G fill:#c8e6c9,color:#1e293b
+    style D12 fill:#fff9c4,color:#1e293b

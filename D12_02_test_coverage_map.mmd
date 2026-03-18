@@ -1,0 +1,72 @@
+graph LR
+    subgraph Source["源码模块 (src/fastmcp/)"]
+        S_tools["tools/<br/>tool.py<br/>function_tool.py<br/>function_parsing.py<br/>tool_transform.py"]
+        S_resources["resources/<br/>resource.py<br/>template.py<br/>function_resource.py"]
+        S_prompts["prompts/<br/>prompt.py<br/>function_prompt.py"]
+        S_server["server/<br/>server.py<br/>context.py<br/>dependencies.py<br/>low_level.py"]
+        S_server_auth["server/auth/<br/>auth.py<br/>authorization.py<br/>middleware.py"]
+        S_server_mixin["server/mixins/<br/>transport.py<br/>mcp_operations.py<br/>lifespan.py"]
+        S_client["client/<br/>client.py<br/>mixins/<br/>transports/"]
+        S_cli["cli/<br/>cli.py<br/>discovery.py"]
+        S_utils["utilities/<br/>logging.py<br/>types.py<br/>pagination.py"]
+    end
+
+    subgraph Tests["建议测试关注面"]
+        T_tools["工具行为<br/>schema / timeout / transform"]
+        T_resources["资源行为<br/>模板 / MIME / 转换"]
+        T_prompts["提示词行为<br/>参数转换 / 渲染"]
+        T_server["服务器核心<br/>上下文 / 鉴权 / 调度"]
+        T_auth["认证链路<br/>middleware / scopes"]
+        T_client["传输边界<br/>HTTP / SSE / streamable"]
+        T_cli["运行入口<br/>启动 / 发现 / 配置"]
+        T_utils["共享工具<br/>类型 / 日志 / 分页"]
+        T_integration["端到端流程<br/>跨层组合验证"]
+        T_apps["应用集成<br/>UI / 嵌入边界"]
+        T_schema["Schema 规则<br/>生成 / 压缩 / 包装"]
+    end
+
+    S_tools -->|"覆盖"| T_tools
+    S_resources -->|"覆盖"| T_resources
+    S_prompts -->|"覆盖"| T_prompts
+    S_server -->|"覆盖"| T_server
+    S_server_auth -->|"覆盖"| T_auth
+    S_client -->|"覆盖"| T_client
+    S_cli -->|"覆盖"| T_cli
+    S_utils -->|"覆盖"| T_utils
+
+    S_server_mixin -->|"集成测试"| T_integration
+    S_server -->|"Apps 测试"| T_apps
+    S_tools -->|"Schema 测试"| T_schema
+
+    subgraph Patterns["测试模式"]
+        P1["直接服务端调用<br/>await server.call_tool()"]
+        P2["直接组件实例化<br/>await tool.run()"]
+        P3["set_context() 注入<br/>Context 模拟"]
+        P4["支持 async/await 的测试框架"]
+    end
+
+    T_server --- P1
+    T_tools --- P2
+    T_server --- P3
+    T_integration --- P4
+
+    subgraph EdgeCases["边界测试"]
+        E1["未显式命名 lambda 拒绝"]
+        E2["*args/**kwargs 拒绝"]
+        E3["重复工具名"]
+        E4["exclude_args 验证"]
+        E5["工具名称格式(SEP-986)"]
+        E6["状态序列化错误"]
+    end
+
+    T_tools --- E1
+    T_tools --- E2
+    T_server --- E3
+    T_tools --- E4
+    T_tools --- E5
+    T_server --- E6
+
+    style Source fill:#fff3e0,color:#1e293b
+    style Tests fill:#e3f2fd,color:#1e293b
+    style Patterns fill:#f1f8e9,color:#1e293b
+    style EdgeCases fill:#fce4ec,color:#1e293b

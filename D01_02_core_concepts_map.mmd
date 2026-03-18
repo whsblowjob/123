@@ -1,0 +1,44 @@
+mindmap
+  root((FastMCP))
+    Tool / Resource / Prompt
+      Tool 基类 + FunctionTool
+      Resource 基类 + FunctionResource
+      ResourceTemplate URI模板
+      Prompt 基类 + FunctionPrompt
+      ParsedFunction 签名解析
+    Provider 体系
+      Provider 抽象基类
+      LocalProvider 本地注册
+      AggregateProvider 聚合
+      FastMCPProvider 嵌套服务
+      ProxyProvider 远程代理
+      OpenAPIProvider
+    传输层 Transport
+      TransportMixin
+      stdio 标准输入输出
+      HTTP SSE
+      Streamable HTTP
+      LowLevelServer 协议桥接
+    Context 与依赖注入
+      Context 请求上下文
+      uncalled-for DI引擎
+      Depends / Shared
+      CurrentContext / CurrentFastMCP
+      CurrentAccessToken / CurrentRequest / CurrentHeaders
+      Progress 进度报告
+      CurrentDocket / CurrentWorker
+    生命周期 Lifespan
+      LifespanMixin
+      startup / shutdown
+      lifespan_result 共享状态
+    MCP协议操作
+      MCPOperationsMixin
+      _setup_handlers 处理器注册
+      list_tools / call_tool
+      list_resources / read_resource
+      list_prompts / get_prompt
+    中间件与变换
+      Middleware 请求拦截
+      Transform 组件变换
+      Namespace 命名空间
+      Visibility 可见性控制

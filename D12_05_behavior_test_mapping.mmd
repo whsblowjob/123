@@ -1,0 +1,40 @@
+flowchart LR
+    subgraph 建议测试主题
+        A["自动推导 output_schema 的包装行为"]
+        B["显式 output_schema 的直通行为"]
+        C["资源模板 URI 匹配"]
+        D["资源模板 query 参数转换"]
+        E["Prompt 参数强类型转换"]
+        F["Context 注入与运行时解析"]
+    end
+
+    subgraph 行为保证
+        G["原始类型输出会被包装成 {result: ...}"]
+        H["dict / TypedDict / BaseModel / dataclass 直接形成 object schema"]
+        I["output_schema=None 关闭 structured_content; 显式 object schema 不二次包装"]
+        J["URI 模板支持普通段、通配符、前后缀、转义与 query 参数"]
+        K["query 参数字符串会在资源模板读取时做 int / float / bool 转换"]
+        L["Prompt 参数支持 JSON 字符串 -> 强类型值 的双阶段转换"]
+        M["非 string 的 prompt 参数描述会附加 JSON Schema 提示"]
+        N["Context 注入不会出现在 tool schema 中, 但运行时可正常解析"]
+    end
+
+    A --> G
+    A --> H
+    B --> I
+    C --> J
+    D --> K
+    E --> L
+    E --> M
+    F --> N
+
+    G --> O["教程图表可以回溯到可验证的行为面,<br/>而不是假定具体测试文件路径"]
+    H --> O
+    I --> O
+    J --> O
+    K --> O
+    L --> O
+    M --> O
+    N --> O
+
+    style O fill:#e8f5e9,color:#1e293b

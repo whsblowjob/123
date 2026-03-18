@@ -1,0 +1,63 @@
+graph TB
+    subgraph Core["FastMCP 核心"]
+        FM[FastMCP Server]
+        LLS[LowLevelServer]
+        CTX[Context]
+    end
+
+    subgraph EP["扩展点"]
+        direction TB
+
+        P["① Provider 子类<br/>自定义组件源"]
+        T["② Tool 子类<br/>自定义执行逻辑"]
+        MW["③ Middleware<br/>请求拦截/增强"]
+        TF["④ Transform<br/>组件过滤/修改"]
+        LS["⑤ Lifespan 组合<br/>启动/关闭钩子"]
+        CR["⑥ custom_route<br/>自定义 HTTP 端点"]
+        ES["⑦ EventStore<br/>streamable-http 事件恢复/重放"]
+        AP["⑧ AuthProvider<br/>自定义认证"]
+    end
+
+    subgraph Details["扩展详情"]
+        P1["Provider 子类覆写:<br/>_list_tools(), _get_tool()<br/>_list_resources(), _get_resource()<br/>_list_resource_templates(), _get_resource_template()<br/>_list_prompts(), _get_prompt()"]
+
+        T1["Tool 子类:<br/>run(arguments) → ToolResult<br/>_run() 自动处理后台任务<br/>register_with_docket()"]
+
+        MW1["Middleware 钩子:<br/>on_message → on_request/on_notification<br/>→ on_initialize / on_call_tool<br/>/ on_read_resource / on_get_prompt<br/>/ on_list_tools / on_list_resources<br/>/ on_list_resource_templates / on_list_prompts"]
+
+        TF1["Transform 类型:<br/>Visibility / Namespace / 自定义过滤逻辑"]
+
+        LS1["Lifespan:<br/>@lifespan 装饰器<br/>| 运算符组合<br/>ContextManagerLifespan 适配"]
+
+        CR1["custom_route:<br/>@server.custom_route(path, methods)<br/>注入到 Starlette app"]
+    end
+
+    FM --> P
+    FM --> T
+    FM --> MW
+    FM --> TF
+    FM --> LS
+    FM --> CR
+    FM --> ES
+    FM --> AP
+
+    P --- P1
+    T --- T1
+    MW --- MW1
+    TF --- TF1
+    LS --- LS1
+    CR --- CR1
+
+    subgraph Integration["集成模式"]
+        I1["ASGI 挂载:<br/>http_app() → 嵌入 FastAPI/Starlette"]
+        I2["多服务器组合:<br/>server.mount(child_server, namespace='prefix')"]
+        I3["Docket 后台任务:<br/>task=True 自动注册"]
+    end
+
+    FM --> I1
+    FM --> I2
+    FM --> I3
+
+    style EP fill:#e1f5fe,color:#1e293b
+    style Details fill:#f3e5f5,color:#1e293b
+    style Integration fill:#e8f5e9,color:#1e293b

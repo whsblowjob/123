@@ -1,0 +1,99 @@
+classDiagram
+    class FastMCPComponent {
+        +name: str
+        +version: str | None
+        +title: str | None
+        +description: str | None
+        +icons: list[Icon] | None
+        +tags: set[str]
+        +meta: dict | None
+        +task_config: TaskConfig
+        +key: str
+        +make_key(identifier) str
+        +get_meta() dict
+        +register_with_docket(docket)
+        +add_to_docket(docket, ...) Execution
+    }
+
+    class Tool {
+        +KEY_PREFIX = "tool"
+        +parameters: dict[str, Any]
+        +output_schema: dict | None
+        +annotations: ToolAnnotations | None
+        +execution: ToolExecution | None
+        +serializer: ToolResultSerializerType | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +timeout: float | None
+        +run(arguments) ToolResult
+        +_run(arguments, task_meta) ToolResult | CreateTaskResult
+        +convert_result(raw_value) ToolResult
+        +to_mcp_tool() MCPTool
+        +from_function(fn, ...) FunctionTool
+        +from_tool(tool, ...) TransformedTool
+    }
+
+    class FunctionTool {
+        +fn: Callable
+        +return_type: Any
+        +from_function(fn, metadata) FunctionTool
+        +run(arguments) ToolResult
+        +register_with_docket(docket)
+        +add_to_docket(docket, arguments) Execution
+    }
+
+    class TransformedTool {
+        +parent_tool: Tool
+        +fn: Callable
+        +forwarding_fn: Callable
+        +transform_args: dict[str, ArgTransform]
+        +run(arguments) ToolResult
+        +from_tool(tool, ...) TransformedTool
+    }
+
+    class ToolResult {
+        +content: list[ContentBlock]
+        +structured_content: dict | None
+        +meta: dict | None
+        +to_mcp_result()
+    }
+
+    class ToolMeta {
+        <<frozen dataclass>>
+        +type: "tool"
+        +name: str | None
+        +version: str | int | None
+        +title: str | None
+        +description: str | None
+        +icons: list[Icon] | None
+        +tags: set[str] | None
+        +output_schema: dict | NotSetT | None
+        +annotations: ToolAnnotations | None
+        +meta: dict | None
+        +app: Any
+        +task: bool | TaskConfig | None
+        +exclude_args: list[str] | None
+        +serializer: Any | None
+        +timeout: float | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +enabled: bool
+    }
+
+    class ArgTransform {
+        <<dataclass>>
+        +name: str | NotSetT
+        +description: str | NotSetT
+        +default: Any | NotSetT
+        +default_factory: Callable | NotSetT
+        +type: Any | NotSetT
+        +hide: bool
+        +required: True | NotSetT
+        +examples: Any | NotSetT
+    }
+
+    FastMCPComponent <|-- Tool
+    Tool <|-- FunctionTool
+    Tool <|-- TransformedTool
+    FunctionTool ..> ToolMeta : 由装饰器创建
+    TransformedTool --> Tool : parent_tool
+    TransformedTool --> ArgTransform : transform_args
+    Tool ..> ToolResult : run() 返回

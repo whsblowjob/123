@@ -1,0 +1,59 @@
+sequenceDiagram
+    participant Client as MCP 客户端
+    participant Server as FastMCP Server
+    participant Tool as Tool._run()
+    participant TaskRouter as check_background_task()
+    participant FuncTool as FunctionTool.run()
+    participant DI as without_injected_parameters()
+    participant TA as TypeAdapter
+    participant Convert as convert_result()
+    participant Adapter as MCP 适配层
+
+    Client->>Server: tools/call {name, arguments}
+    Server->>Server: 查找 Tool (by name/version)
+    Server->>Tool: _run(arguments, task_meta)
+
+    Tool->>TaskRouter: check_background_task(component, arguments, task_meta)
+    alt 需要后台执行
+        TaskRouter-->>Tool: CreateTaskResult
+        Tool-->>Adapter: CreateTaskResult
+    else 同步执行
+        TaskRouter-->>Tool: None
+        Tool->>FuncTool: run(arguments)
+
+        FuncTool->>DI: without_injected_parameters(self.fn)
+        DI-->>FuncTool: wrapper_fn (无 DI 参数)
+
+        FuncTool->>TA: get_cached_typeadapter(wrapper_fn)
+        TA-->>FuncTool: type_adapter
+
+        alt 有 timeout
+            FuncTool->>FuncTool: anyio.fail_after(self.timeout)
+        end
+
+        alt 异步 wrapper_fn
+            FuncTool->>TA: await type_adapter.validate_python(arguments)
+            TA-->>FuncTool: result
+        else 同步 wrapper_fn
+            FuncTool->>FuncTool: call_sync_fn_in_threadpool(type_adapter.validate_python, arguments)
+            FuncTool-->>FuncTool: result
+            opt 结果是 awaitable
+                FuncTool->>FuncTool: await result
+            end
+        end
+
+        FuncTool->>Convert: convert_result(result)
+        alt result 是 ToolResult
+            Convert-->>FuncTool: 直接透传
+        else output_schema 为空且结果是 ContentBlock / Image / Audio / File
+            Convert-->>FuncTool: ToolResult(content=..., structured_content=None)
+        else 其他情况
+            Convert-->>FuncTool: 按 output_schema / x-fastmcp-wrap-result 决定 structured_content
+        end
+
+        FuncTool-->>Tool: ToolResult
+        Tool-->>Adapter: ToolResult
+    end
+
+    Adapter->>Adapter: to_mcp_result() / 直接返回 CreateTaskResult
+    Adapter-->>Client: list[ContentBlock] | tuple[...] | CallToolResult | CreateTaskResult

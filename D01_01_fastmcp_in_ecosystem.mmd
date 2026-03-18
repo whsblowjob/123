@@ -1,0 +1,58 @@
+flowchart LR
+    classDef userCls fill:#1a1a2e,stroke:#e0e0ff,color:#e0e0ff
+    classDef fastmcpCls fill:#1b2a4a,stroke:#5b9bd5,color:#b8d4f0
+    classDef sdkCls fill:#2a1a3a,stroke:#b07dd8,color:#d8b8f0
+    classDef transportCls fill:#1a3a2a,stroke:#4db87a,color:#b8f0d0
+    classDef clientCls fill:#3a2a1a,stroke:#e8a838,color:#f0d8b0
+
+    subgraph USER ["👤 User Layer"]
+        direction TB
+        UF["Python Functions def add(a,b) → a+b"]
+    end
+
+    subgraph FASTMCP ["⚡ FastMCP Layer — High-Level API"]
+        direction TB
+        DEC["Decorators @server.tool / .resource / .prompt"]
+        SRV["FastMCP Server server.py — 注册 + 路由"]
+        LLS["FastMCP LowLevelServer — handler 注册 · 请求分发"]
+        subgraph SUBSYS ["Sub-Systems"]
+            direction TB
+            PROV["Provider 体系 Local │ Proxy │ OpenAPI"]
+            CTX["Context + DI 签名改写 · 自动注入"]
+        end
+    end
+
+    subgraph SDK ["📦 python-sdk mcp — Protocol Engine"]
+        direction TB
+        subgraph PROTO ["Protocol Internals"]
+            direction LR
+            TYPES["mcp.types JSON-RPC 类型"]
+            SESSION["ServerSession 会话状态机"]
+        end
+    end
+
+    subgraph TRANSPORT ["🔌 Transport"]
+        direction TB
+        STDIO["stdio stdin / stdout"]
+        HTTP["HTTP SSE │ Streamable"]
+    end
+
+    CLIENT["🧩 MCP Client / LLM App"]
+
+    UF -- "① 装饰注册" --> DEC
+    DEC -- "② 元数据提取 schema 生成" --> SRV
+    SRV -- "③ 存储/查询" --> PROV
+    SRV -. "③ 运行时注入" .-> CTX
+    SRV -- "④ 委托 LowLevelServer" --> LLS
+    LLS --> TYPES
+    LLS --> SESSION
+    SESSION -- "⑤ 序列化传输" --> STDIO
+    SESSION -- "⑤ 序列化传输" --> HTTP
+    STDIO -- "⑥ JSON-RPC" --> CLIENT
+    HTTP -- "⑥ JSON-RPC" --> CLIENT
+
+    class UF userCls
+    class DEC,SRV,LLS,PROV,CTX fastmcpCls
+    class TYPES,SESSION sdkCls
+    class STDIO,HTTP transportCls
+    class CLIENT clientCls

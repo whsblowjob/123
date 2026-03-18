@@ -1,0 +1,32 @@
+sequenceDiagram
+    participant Client as MCP 客户端
+    participant Session as MiddlewareServerSession
+    participant Responder as RequestResponder
+    participant Ctx as FastMCP Context
+    participant MW as FastMCP._run_middleware
+    participant SDK as ServerSession._received_request
+
+    Client->>Session: initialize 请求
+    Session->>Session: 判断 request.root 是 InitializeRequest
+    Session->>Responder: 暂存 original respond()
+    Session->>Session: 用 capturing_respond 包装 responder.respond
+
+    Session->>Ctx: async with Context(fastmcp, session=self)
+    Ctx-->>Session: fastmcp_ctx
+    Session->>MW: _run_middleware(mw_context, call_original_handler)
+
+    MW->>Session: call_original_handler(ctx)
+    Session->>SDK: super()._received_request(responder)
+    SDK->>Responder: respond(InitializeResult)
+    Responder-->>Session: capturing_respond 记录 captured_response
+    Session-->>MW: 返回 captured InitializeResult
+    MW-->>Session: 中间件链可观察请求与响应
+    Session-->>Client: InitializeResult 已经写入输出流
+
+    alt 中间件抛出 McpError 且 responder 未完成
+        MW-->>Session: McpError
+        Session->>Responder: respond(error)
+        Session-->>Client: 初始化错误响应
+    else responder 已完成
+        Session->>Session: 记录 warning, 避免二次响应
+    end

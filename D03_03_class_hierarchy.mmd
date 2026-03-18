@@ -1,0 +1,149 @@
+classDiagram
+    class FastMCPComponent {
+        +name: str
+        +version: str | None
+        +title: str | None
+        +description: str | None
+        +icons: list[Icon] | None
+        +tags: set[str]
+        +meta: dict | None
+        +task_config: TaskConfig
+        +key: str
+        +get_span_attributes()
+    }
+
+    class Tool {
+        +parameters: dict
+        +output_schema: dict | None
+        +annotations: ToolAnnotations | None
+        +execution: ToolExecution | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +timeout: float | None
+        +run(arguments) ToolResult
+        +_run(arguments, task_meta)
+        +to_mcp_tool() MCPTool
+    }
+
+    class FunctionTool {
+        +fn: Callable
+        +return_type: Any
+        +run(arguments) ToolResult
+    }
+
+    class TransformedTool {
+        +parent_tool: Tool
+        +fn: Callable
+        +run(arguments) ToolResult
+    }
+
+    class Resource {
+        +uri: AnyUrl
+        +mime_type: str
+        +annotations: Annotations | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +read() str | bytes | ResourceResult
+    }
+
+    class FunctionResource {
+        +fn: Callable
+        +read() str | bytes | ResourceResult
+    }
+
+    class ResourceTemplate {
+        +uri_template: str
+        +mime_type: str
+        +parameters: dict[str, Any]
+        +matches(uri) dict | None
+        +_read(uri, params, task_meta) ResourceResult | CreateTaskResult
+    }
+
+    class Prompt {
+        +arguments: list[PromptArgument]
+        +auth: AuthCheck | list[AuthCheck] | None
+        +render(arguments) str | list | PromptResult
+        +_render(arguments, task_meta) PromptResult | CreateTaskResult
+    }
+
+    class FunctionPrompt {
+        +fn: Callable
+        +render(arguments) PromptResult
+    }
+
+    class Provider {
+        +_transforms: list[Transform]
+        +list_tools()
+        +get_tool(name)
+        +list_resources()
+        +get_resource(uri)
+        +list_resource_templates()
+        +get_resource_template(uri)
+        +add_transform(transform)
+    }
+
+    class AggregateProvider {
+        +providers: list[Provider]
+        +add_provider(provider, namespace)
+        +_list_tools()
+        +_get_tool(name)
+    }
+
+    class LocalProvider {
+        +_components: dict[str, FastMCPComponent]
+        -_on_duplicate: DuplicateBehavior
+        +tool() decorator
+        +add_tool(tool)
+    }
+
+    class FastMCP {
+        +_local_provider: LocalProvider
+        +_mcp_server: LowLevelServer
+        +middleware: list[Middleware]
+        +auth: AuthProvider | None
+        +call_tool(name, arguments)
+        +read_resource(uri)
+        +render_prompt(name, arguments)
+    }
+
+    class FileSystemProvider {
+        -_root: Path
+    }
+
+    class FastMCPProvider {
+        +server: FastMCP
+        +_list_tools()
+        +_get_tool(name)
+    }
+
+    class ProxyProvider {
+        +client_factory: Callable
+        +_list_tools()
+        +_get_tool(name)
+    }
+
+    class _WrappedProvider {
+        -_inner: Provider
+    }
+
+    class LowLevelServer {
+        +fastmcp: FastMCP
+        +run(read_stream, write_stream)
+        +get_capabilities()
+    }
+
+    FastMCPComponent <|-- Tool
+    FastMCPComponent <|-- Resource
+    FastMCPComponent <|-- ResourceTemplate
+    FastMCPComponent <|-- Prompt
+    Tool <|-- FunctionTool
+    Tool <|-- TransformedTool
+    Resource <|-- FunctionResource
+    Prompt <|-- FunctionPrompt
+    Provider <|-- AggregateProvider
+    Provider <|-- LocalProvider
+    Provider <|-- FastMCPProvider
+    Provider <|-- ProxyProvider
+    Provider <|-- _WrappedProvider
+    LocalProvider <|-- FileSystemProvider
+    AggregateProvider <|-- FastMCP
+    FastMCP *-- LocalProvider : _local_provider
+    FastMCP *-- LowLevelServer : _mcp_server

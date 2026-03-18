@@ -1,0 +1,47 @@
+sequenceDiagram
+    participant C as MCP 客户端
+    participant LLS as FastMCP LowLevelServer
+    participant MOP as MCPOperationsMixin<br/>_call_tool_mcp
+    participant SRV as FastMCP<br/>call_tool
+    participant MW as 中间件链
+    participant CTX as Context
+    participant TOOL as Tool._run
+    participant FT as FunctionTool.run
+    participant CVT as Tool.convert_result
+
+    C->>LLS: CallToolRequest(name, args, _meta)
+    LLS->>MOP: _call_tool_mcp(key, arguments)
+    Note over MOP: 提取 version 与 experimental.task_metadata
+    MOP->>SRV: call_tool(name, args, version, task_meta)
+
+    SRV->>CTX: async with Context(fastmcp=self)
+    activate CTX
+    SRV->>MW: _run_middleware(on_call_tool, call_next)
+    MW->>SRV: call_tool(run_middleware=False)
+
+    SRV->>SRV: get_tool(name, version)
+    SRV->>TOOL: tool._run(arguments, task_meta)
+
+    alt 后台任务模式
+        TOOL-->>MOP: CreateTaskResult(task=Task(taskId=server_task_id, ...))
+    else 前台执行
+        TOOL->>FT: tool.run(arguments)
+        FT->>FT: validate_python(arguments)
+        FT-->>FT: result / raw_value
+        FT->>CVT: convert_result(raw_value)
+        CVT-->>TOOL: ToolResult
+    end
+
+    MW-->>SRV: result
+    SRV->>CTX: __aexit__()
+    deactivate CTX
+    SRV-->>MOP: ToolResult | CreateTaskResult
+
+    alt CreateTaskResult
+        MOP-->>LLS: CreateTaskResult
+    else ToolResult
+        MOP->>MOP: result.to_mcp_result()
+        MOP-->>LLS: list[ContentBlock] | tuple[...] | CallToolResult
+    end
+
+    LLS-->>C: JSON-RPC 响应

@@ -1,0 +1,67 @@
+flowchart TB
+    subgraph ROW1["上半部分"]
+        direction LR
+
+        subgraph S1["阶段 1：早退判断"]
+            direction TB
+            A["函数返回类型注解"] --> B{"annotation 是<br/>empty / None / Any / ...?"}
+            B -- "是" --> C["output_schema = None<br/>无结构化输出"]
+            B -- "否" --> D["检查 Prefab 类型"]
+        end
+
+        subgraph S2["阶段 2：基础 Schema 生成"]
+            direction TB
+            D --> D1{"_contains_prefab_type()?"}
+            D1 -- "是" --> D2["替换为 _UnserializableType"]
+            D1 -- "否" --> E["replace_type() 替换<br/>Image / Audio / File / ToolResult<br/>TextContent / ImageContent / AudioContent<br/>ResourceLink / EmbeddedResource<br/>→ _UnserializableType"]
+            D2 --> E
+            E --> F["get_cached_typeadapter(clean_type)<br/>.json_schema(mode='serialization')"]
+            F --> G{"PydanticSchemaGenerationError?"}
+            G -- "错误包含 _UnserializableType" --> C
+            G -- "其他错误" --> H["logger.debug()<br/>output_schema = None"]
+            G -- "成功生成 base_schema" --> I{"_is_object_schema(base_schema)?"}
+        end
+    end
+
+    subgraph ROW2["下半部分"]
+        direction LR
+
+        subgraph S3["阶段 3：对象 Schema 判定"]
+            direction TB
+            I --> I1{"schema.type == 'object'?"}
+            I1 -- "是" --> J["使用 base_schema"]
+            I1 -- "否" --> I2{"schema 有 properties?"}
+            I2 -- "是" --> J
+            I2 -- "否" --> I3{"schema 有 $ref?"}
+            I3 -- "否" --> K["非对象类型<br/>需要包装"]
+            I3 -- "是" --> I4["解析 JSON Pointer 路径"]
+            I4 --> I5{"引用目标是对象?<br/>(递归检查, 防循环)"}
+            I5 -- "是" --> J
+            I5 -- "否" --> K
+        end
+
+        subgraph S4["阶段 4：包装与运行时影响"]
+            direction TB
+            K --> L["创建 _WrappedResult[clean_type]"]
+            L --> L1["生成包装 Schema<br/>{type:object, properties:{result:...}}"]
+            L1 --> L2["设置 x-fastmcp-wrap-result = True"]
+            J --> M["compress_schema(schema,<br/>prune_titles=True)"]
+            L2 --> M
+            M --> N["最终 output_schema"]
+            C --> N0["最终 output_schema = None"]
+            H --> N0
+
+            subgraph RT["运行时影响"]
+                direction TB
+                N --> P{"convert_result() 检查"}
+                P -- "x-fastmcp-wrap-result" --> P1["structured_content = {'result': structured}"]
+                P -- "无该标记" --> P2["structured_content = structured"]
+                N0 --> P3["仅在 structured 是 dict 时<br/>设置 structured_content"]
+            end
+        end
+    end
+
+    style A fill:#e1f5fe,color:#1e293b
+    style C fill:#ffcdd2,color:#1e293b
+    style N fill:#c8e6c9,color:#1e293b
+    style K fill:#fff9c4,color:#1e293b

@@ -1,0 +1,41 @@
+flowchart TD
+    subgraph 用户调用模式
+        M1["@server.tool<br/>(无括号)"]
+        M2["@server.tool()<br/>(空括号)"]
+        M3["@server.tool('name')<br/>(字符串参数)"]
+        M4["@server.tool(name='name')<br/>(关键字参数)"]
+        M5["server.tool(fn, name='name')<br/>(直接调用)"]
+    end
+
+    M1 --> TOOL_METHOD
+    M2 --> TOOL_METHOD
+    M3 --> TOOL_METHOD
+    M4 --> TOOL_METHOD
+    M5 --> TOOL_METHOD
+
+    TOOL_METHOD["FastMCP.tool()"]
+    TOOL_METHOD --> APP_CHECK{"app 参数?"}
+    APP_CHECK -- "app is True" --> META_UI_TRUE["meta['ui'] = True"]
+    APP_CHECK -- "AppConfig / dict" --> META_UI_CONFIG["meta['ui'] = app_config_to_meta_dict(app)"]
+    APP_CHECK -- "None / False" --> DELEGATE
+    META_UI_TRUE --> DELEGATE
+    META_UI_CONFIG --> DELEGATE
+
+    DELEGATE["委托给 self._local_provider.tool()<br/>传递 task 默认值:<br/>task = task if task is not None else self._support_tasks_by_default"]
+
+    DELEGATE --> LP_TOOL["LocalProvider.tool()<br/>ToolDecoratorMixin"]
+    LP_TOOL --> CREATE["FunctionTool.from_function(fn)<br/>→ ParsedFunction 解析签名<br/>→ 生成 JSON Schema<br/>→ 创建 FunctionTool 实例"]
+    CREATE --> REGISTER["LocalProvider._add_component(tool)<br/>→ on_duplicate 检查<br/>→ 存入 _components 字典"]
+
+    REGISTER --> RETURN["返回 FunctionTool 实例<br/>(或装饰后的原函数)"]
+
+    subgraph 类似流程
+        RES_DEC["@server.resource(uri)<br/>→ _local_provider.resource()"]
+        PROMPT_DEC["@server.prompt<br/>→ _local_provider.prompt()"]
+    end
+
+    style TOOL_METHOD fill:#2563eb,color:#fff
+    style DELEGATE fill:#059669,color:#fff
+    style LP_TOOL fill:#7c3aed,color:#fff
+    style CREATE fill:#d97706,color:#fff
+    style REGISTER fill:#dc2626,color:#fff

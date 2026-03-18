@@ -1,0 +1,36 @@
+flowchart TD
+    A["FastMCP.call_tool(name, arguments, version, run_middleware, task_meta)"] --> B["进入 Context(fastmcp=self)"]
+    B --> C{"run_middleware?"}
+    C -- "是" --> D["构造 MiddlewareContext(method='tools/call')"]
+    D --> E["_run_middleware(..., call_next=self.call_tool(..., run_middleware=False))"]
+    E --> Z["返回 ToolResult 或 CreateTaskResult"]
+
+    C -- "否" --> F["开启 server_span('tools/call name')"]
+    F --> G["get_tool(name, version)"]
+    G --> H{"provider 找到工具?"}
+    H -- "否" --> I["get_global_tool(name)"]
+    I --> J{"全局工具存在且鉴权通过?"}
+    J -- "否" --> ERR1["NotFoundError('Unknown tool')"]
+    J -- "是" --> K["选择全局工具"]
+    H -- "是" --> L["选择 provider 解析结果"]
+
+    K --> M{"task_meta is not None<br/>且 task_meta.fn_key 为空?"}
+    L --> M
+    M -- "是" --> N["replace(task_meta, fn_key=tool.key)"]
+    M -- "否" --> O["保留当前 task_meta"]
+    N --> P["tool._run(arguments or {}, task_meta)"]
+    O --> P
+    P --> Q{"执行结果"}
+    Q -- "成功" --> Z
+    Q -- "FastMCPError" --> R["原样抛出"]
+    Q -- "ValidationError / PydanticValidationError" --> S["原样抛出"]
+    Q -- "httpx 429" --> T["ToolError('Rate limited by upstream API, please retry later')"]
+    Q -- "httpx Timeout" --> U["ToolError('Upstream request timed out, please retry')"]
+    Q -- "其他异常" --> V{"mask_error_details?"}
+    V -- "True" --> W["ToolError('Error calling tool name')"]
+    V -- "False" --> X["ToolError('Error calling tool name: e')"]
+
+    style A fill:#e3f2fd,color:#1e293b
+    style P fill:#fff8e1,color:#1e293b
+    style Z fill:#e8f5e9,color:#1e293b
+    style ERR1 fill:#ffebee,color:#1e293b

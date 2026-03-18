@@ -1,0 +1,75 @@
+sequenceDiagram
+    participant Client as MCP 客户端
+    participant Server as FastMCP Server
+    participant Prompt as Prompt._render()
+    participant TaskRouter as check_background_task()
+    participant FP as FunctionPrompt.render()
+    participant Convert as _convert_string_arguments()
+    participant TA as TypeAdapter
+    participant Result as convert_result()
+
+    Client->>Server: prompts/get {name, arguments}
+    Note over Client: MCP 协议中，参数通常以 string 传入
+
+    Server->>Server: 查找 Prompt (by key)
+    Server->>Prompt: _render(arguments, task_meta)
+
+    Prompt->>TaskRouter: check_background_task()
+    alt 后台任务
+        TaskRouter-->>Prompt: CreateTaskResult
+        Prompt-->>Server: CreateTaskResult
+    else 同步执行
+        TaskRouter-->>Prompt: None
+        Prompt->>FP: render(arguments)
+
+        FP->>FP: 1. 验证必需参数
+        Note over FP: required = {arg.name for arg if arg.required}<br/>missing = required - provided
+
+        FP->>FP: 2. kwargs = arguments.copy()
+
+        FP->>Convert: 3. _convert_string_arguments(kwargs)
+        loop 每个参数
+            alt 注解是 str 或值本身不是字符串
+                Convert->>Convert: 直接保留
+            else 非字符串注解 + 字符串值
+                Convert->>Convert: 先尝试 adapter.validate_json(value)
+                alt JSON 解析成功
+                    Convert->>Convert: 使用解析结果
+                else JSON 解析失败
+                    Convert->>Convert: 回退 adapter.validate_python(value)
+                end
+            end
+        end
+        Convert-->>FP: converted_kwargs
+
+        FP->>FP: 4. 过滤到有效参数<br/>kwargs = {k:v if k in sig.parameters}
+
+        FP->>TA: 5. get_cached_typeadapter(self.fn)
+        alt 异步函数
+            FP->>TA: await type_adapter.validate_python(kwargs)
+            TA-->>FP: raw_result
+        else 同步函数
+            FP->>TA: call_sync_fn_in_threadpool(type_adapter.validate_python, kwargs)
+            TA-->>FP: raw_result
+        end
+
+        FP->>Result: 6. convert_result(raw_result)
+        alt raw_result 是 PromptResult
+            Result-->>FP: 直接透传
+        else raw_result 是 str
+            Result-->>FP: PromptResult([Message(str)])
+        else raw_result 是 list
+            Result->>Result: 逐项: str→Message(str), Message→直接使用
+            Result-->>FP: PromptResult(messages)
+        end
+
+        FP-->>Prompt: PromptResult
+        Prompt-->>Server: PromptResult
+    end
+
+    alt CreateTaskResult
+        Server-->>Client: CreateTaskResult
+    else PromptResult
+        Server->>Server: PromptResult.to_mcp_prompt_result()
+        Server-->>Client: GetPromptResult
+    end

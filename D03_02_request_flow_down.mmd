@@ -1,0 +1,32 @@
+sequenceDiagram
+    participant Client as MCP 客户端 / LLM 应用
+    participant Transport as 传输层<br/>(stdio/SSE/HTTP)
+    participant Bridge as LowLevelServer<br/>/ MiddlewareServerSession
+    participant MixinOps as MCPOperationsMixin<br/>_call_tool_mcp
+    participant Middleware as 中间件链<br/>_run_middleware
+    participant FastMCP as FastMCP<br/>call_tool
+    participant Provider as AggregateProvider<br/>get_tool
+    participant Local as LocalProvider<br/>_get_tool
+    participant Tool as FunctionTool<br/>run
+
+    Client->>Transport: JSON-RPC tools/call
+    Transport->>Bridge: SessionMessage / HTTP 请求
+    Bridge->>MixinOps: 分发到注册的 handler
+    Note over MixinOps: 可从 request context 提取 version / task_meta
+    MixinOps->>FastMCP: self.call_tool(name, args, version?, task_meta?)
+    FastMCP->>Middleware: MiddlewareContext
+    Middleware->>Middleware: 洋葱模型执行
+    Middleware->>FastMCP: call_tool(run_middleware=False)
+    FastMCP->>Provider: self.get_tool(name)
+    Provider->>Local: 并行查询所有 Provider
+    Local-->>Provider: Tool 实例
+    Provider-->>FastMCP: Tool (最高版本)
+    FastMCP->>Tool: tool._run(arguments)
+    Tool->>Tool: 参数验证 + 依赖注入
+    Tool->>Tool: 调用底层 Python 函数
+    Tool-->>FastMCP: ToolResult
+    FastMCP-->>Middleware: ToolResult
+    Middleware-->>MixinOps: ToolResult / CreateTaskResult
+    MixinOps-->>Bridge: list[ContentBlock] | tuple[...] | CallToolResult | CreateTaskResult
+    Bridge-->>Transport: JSON-RPC 响应
+    Transport-->>Client: 结果

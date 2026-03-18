@@ -1,0 +1,46 @@
+flowchart TD
+    A["compress_schema(schema, prune_params, prune_titles, dereference)"] --> B{"dereference = True?"}
+
+    B -- "是" --> C["dereference_refs(schema)"]
+    C --> C1{"_defs_have_cycles()?"}
+    C1 -- "有循环" --> C2["resolve_root_ref(schema)<br/>仅解析根级 $ref"]
+    C1 -- "无循环" --> C3["replace_refs(schema, proxies=False)<br/>内联所有 $ref"]
+    C3 --> C4["_merge_ref_siblings()<br/>恢复丢失的兄弟关键字<br/>(description, default, examples)"]
+    C4 --> C5["移除 $defs"]
+    C5 --> D
+    C2 --> D
+
+    B -- "否" --> D["resolve_root_ref(schema)"]
+
+    D --> D1{"根级有 $ref + $defs + 无 type?"}
+    D1 -- "是" --> D2["内联引用定义到根级<br/>保留 $defs 供嵌套引用"]
+    D1 -- "否" --> D3["保持不变"]
+    D2 --> E
+    D3 --> E
+
+    E{"有 prune_params?"}
+    E -- "是" --> F["_prune_param() × N<br/>从 properties 和 required 中移除"]
+    E -- "否" --> G
+
+    F --> G["_single_pass_optimize()"]
+
+    subgraph 单遍优化
+        G --> G1["Phase 1: 遍历主 Schema (跳过 $defs)"]
+        G1 --> G1a["收集 root_refs ($ref 引用)"]
+        G1 --> G1b["移除 title (如有 Schema 关键字)"]
+        G1 --> G1c["移除 additionalProperties:false (可选)"]
+
+        G1a --> G2["Phase 2: 遍历 $defs"]
+        G2 --> G2a["构建 def_dependencies 邻接表"]
+
+        G2a --> G3["Phase 3: 可达性分析"]
+        G3 --> G3a["is_def_used(def_name)<br/>DFS: 从 root_refs 可达?"]
+        G3a --> G4["移除不可达定义"]
+        G4 --> G5["清理空 $defs"]
+    end
+
+    G5 --> H["返回优化后的 Schema"]
+
+    style A fill:#e1f5fe,color:#1e293b
+    style H fill:#c8e6c9,color:#1e293b
+    style G fill:#f3e5f5,color:#1e293b

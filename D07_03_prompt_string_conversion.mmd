@@ -1,0 +1,26 @@
+flowchart TD
+    A["MCP 客户端发送参数\n所有值为字符串"] --> B["FunctionPrompt.render(arguments)"]
+    B --> C["验证 required 参数"]
+    C --> D["_convert_string_arguments(kwargs)"]
+
+    D --> E["遍历每个参数"]
+    E --> F{"参数在签名中?"}
+    F -->|No| G["直接保留"]
+    F -->|Yes| H{"annotation == empty 或 str?"}
+    H -->|Yes| I["直接保留"]
+    H -->|No| J{"值是字符串?"}
+    J -->|No| I
+    J -->|Yes| K["get_cached_typeadapter(annotation)"]
+    K --> L["尝试 validate_json(value)"]
+    L --> M{"成功?"}
+    M -->|Yes| N["使用转换后的值"]
+    M -->|No| O["回退: validate_python(value)"]
+    O --> P{"成功?"}
+    P -->|Yes| N
+    P -->|No| Q["❌ PromptError"]
+
+    N --> R["过滤掉签名外的参数\n安全措施: 防止覆盖DI参数"]
+    G --> R
+    I --> R
+    R --> S["type_adapter.validate_python(kwargs)"]
+    S --> T["convert_result(result)"]

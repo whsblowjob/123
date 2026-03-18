@@ -1,0 +1,35 @@
+flowchart TD
+    A["@provider.resource(uri, ...) 装饰 fn"] --> B{"decorator_mode == 'object'?"}
+    B -- "是" --> C["standalone_resource(...) 立即创建 Resource / ResourceTemplate"]
+    C --> D["按实例类型调用 add_resource / add_template"]
+    D --> E{"enabled == False?"}
+    E -- "是" --> F["self.disable(keys={obj.key})"]
+    E -- "否" --> G["注册完成"]
+
+    B -- "否" --> H["构造 ResourceMeta 并写入 target.__fastmcp__"]
+    H --> I["self.add_resource(fn)"]
+    I --> J{"参数已经是 Resource / ResourceTemplate 实例?"}
+    J -- "是" --> K["self._add_component(resource)"]
+    J -- "否" --> L["读取 __fastmcp__ 元数据"]
+    L --> M["resolved_task = meta.task 或 False"]
+    M --> N["has_uri_params = meta.uri 含 { }"]
+    N --> O["wrapper_fn = without_injected_parameters(fn)"]
+    O --> P["has_func_params = bool(signature(wrapper_fn).parameters)"]
+    P --> Q{"has_uri_params 或 has_func_params?"}
+    Q -- "是" --> R["ResourceTemplate.from_function(..., uri_template=meta.uri)"]
+    Q -- "否" --> S["Resource.from_function(..., uri=meta.uri)"]
+    R --> K
+    S --> K
+    K --> T{"enabled == False?"}
+    T -- "是" --> U["self.disable(keys={resource.key})"]
+    T -- "否" --> G
+
+    subgraph 装饰器前置校验
+        V["若 fn 首参是 self / cls"] --> W["抛出 TypeError: 改用 standalone @resource + 绑定方法注册"]
+    end
+
+    A -. 校验 .-> V
+
+    style A fill:#e3f2fd,color:#1e293b
+    style G fill:#e8f5e9,color:#1e293b
+    style W fill:#ffebee,color:#1e293b

@@ -1,0 +1,28 @@
+flowchart TD
+    A["FastMCP.call_tool(name, arguments)"] --> B["Context.__aenter__()"]
+    B --> C{"run_middleware?"}
+    C -->|Yes| D["_run_middleware(MiddlewareContext)"]
+    D --> E["call_tool(run_middleware=False)"]
+    C -->|No| E
+
+    E --> F["get_tool(name, version)"]
+    F --> G{"tool found?"}
+    G -->|No| H["get_global_tool(name)"]
+    H --> I{"found?"}
+    I -->|No| ERR1["❌ NotFoundError"]
+    I -->|Yes| J["run_auth_checks"]
+
+    G -->|Yes| K["tool._run(arguments, task_meta)"]
+    J --> K
+
+    K --> L{"执行成功?"}
+    L -->|Yes| M["ToolResult"]
+    L -->|No| N{"异常类型?"}
+
+    N -->|FastMCPError| O["直接传播"]
+    N -->|ValidationError / PydanticValidationError| P["直接传播"]
+    N -->|HTTPStatusError 429| Q["ToolError: Rate limited"]
+    N -->|TimeoutException| R["ToolError: Upstream timeout"]
+    N -->|其他 Exception| S{"mask_error_details?"}
+    S -->|Yes| T["ToolError: Error calling tool"]
+    S -->|No| U["ToolError: Error calling tool: {e}"]

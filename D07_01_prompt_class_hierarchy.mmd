@@ -1,0 +1,70 @@
+classDiagram
+    class FastMCPComponent {
+        +name: str
+        +version: str | None
+        +title: str | None
+        +description: str | None
+        +icons: list[Icon] | None
+        +tags: set[str]
+        +meta: dict | None
+        +task_config: TaskConfig
+    }
+
+    class Prompt {
+        +KEY_PREFIX = "prompt"
+        +arguments: list[PromptArgument] | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +render(arguments) str | list | PromptResult
+        +_render(arguments, task_meta) PromptResult | CreateTaskResult
+        +convert_result(raw_value) PromptResult
+        +to_mcp_prompt() SDKPrompt
+        +from_function(fn, ...) FunctionPrompt
+    }
+
+    class FunctionPrompt {
+        +fn: Callable
+        +from_function(fn, metadata) FunctionPrompt
+        +render(arguments) PromptResult
+        +_convert_string_arguments(kwargs) dict
+    }
+
+    class PromptArgument {
+        +name: str
+        +description: str | None
+        +required: bool
+    }
+
+    class Message {
+        +role: "user" | "assistant"
+        +content: TextContent | ImageContent | AudioContent | EmbeddedResource
+        +to_mcp_prompt_message() PromptMessage
+    }
+
+    class PromptResult {
+        +messages: list[Message]
+        +description: str | None
+        +meta: dict | None
+        +to_mcp_prompt_result() GetPromptResult
+    }
+
+    class PromptMeta {
+        <<frozen dataclass>>
+        +type: "prompt"
+        +name: str | None
+        +version: str | int | None
+        +title: str | None
+        +description: str | None
+        +icons: list[Icon] | None
+        +tags: set[str] | None
+        +meta: dict | None
+        +task: bool | TaskConfig | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +enabled: bool
+    }
+
+    FastMCPComponent <|-- Prompt
+    Prompt <|-- FunctionPrompt
+    Prompt *-- PromptArgument : arguments
+    FunctionPrompt ..> PromptMeta : 由装饰器创建
+    Prompt ..> PromptResult : render() / _render() 返回
+    PromptResult *-- Message : messages

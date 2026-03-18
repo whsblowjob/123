@@ -1,0 +1,39 @@
+flowchart TD
+    A["FunctionTool.run(arguments)"] --> A1["调用底层函数并拿到 raw_value"]
+    A1 --> B["convert_result(raw_value)"]
+
+    B --> C{"raw_value 是 ToolResult?"}
+    C -->|Yes| D["直接返回"]
+    C -->|No| C2{"PrefabApp / PrefabComponent?"}
+    C2 -->|Yes| C3["_prefab_to_tool_result()<br/>返回 ToolResult"]
+    C3 --> P
+    C2 -->|No| E["先生成 content<br/>str → TextContent<br/>Image → ImageContent<br/>Audio → AudioContent<br/>File → EmbeddedResource<br/>list/tuple 按 _convert_to_content 规则处理"]
+
+    E --> F{"output_schema 为空且结果是<br/>ContentBlock / Image / Audio / File ?"}
+    F -->|Yes| G["ToolResult(content=...)"]
+    F -->|No| H["structured = pydantic_core.to_jsonable_python(raw_value)"]
+
+    H --> H1{"序列化成功?"}
+    H1 -->|No| I["降级为 ToolResult(content=...)"]
+    H1 -->|Yes| J{"output_schema?"}
+
+    J -->|None| K{"structured 是 dict?"}
+    K -->|Yes| L["ToolResult(content=..., structured_content=dict)"]
+    K -->|No| I
+
+    J -->|有| M{"x-fastmcp-wrap-result?"}
+    M -->|Yes| N["ToolResult(content=..., structured_content={result: structured})"]
+    M -->|No| O["ToolResult(content=..., structured_content=structured)"]
+
+    D --> P["ToolResult.to_mcp_result()"]
+    G --> P
+    I --> P
+    L --> P
+    N --> P
+    O --> P
+
+    P --> Q{"meta 不为 None?"}
+    Q -->|Yes| R["CallToolResult(content, structuredContent, _meta)"]
+    Q -->|No| S{"structured_content?"}
+    S -->|None| T["返回 list[ContentBlock]"]
+    S -->|有值| U["返回 (content, structured_content) tuple"]

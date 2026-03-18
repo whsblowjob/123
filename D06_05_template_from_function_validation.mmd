@@ -1,0 +1,37 @@
+flowchart TD
+    A["FunctionResourceTemplate.from_function(fn, uri_template, ...)"] --> B{"name 或 fn.__name__ 是 <lambda>?"}
+    B -- "是" --> ERR1["抛出 ValueError"]
+    B -- "否" --> C["inspect.signature(fn)"]
+    C --> D{"存在 *args?"}
+    D -- "是" --> ERR2["抛出 ValueError"]
+    D -- "否" --> E["解析 path_params / query_params / all_uri_params"]
+    E --> F{"URI 模板没有参数?"}
+    F -- "是" --> ERR3["抛出 ValueError"]
+    F -- "否" --> G["wrapper_fn = without_injected_parameters(fn)"]
+    G --> H["user_sig = inspect.signature(wrapper_fn)"]
+    H --> I["计算 required_params / optional_params"]
+    I --> J{"query_params 都是可选参数?"}
+    J -- "否" --> ERR4["抛出 ValueError: query 参数必须有默认值"]
+    J -- "是" --> K{"required_params ⊆ path_params?"}
+    K -- "否" --> ERR5["抛出 ValueError: 必填参数必须出现在路径中"]
+    K -- "是" --> L{"原函数没有 **kwargs 时, all_uri_params ⊆ func_params?"}
+    L -- "否" --> ERR6["抛出 ValueError: URI 参数必须来自函数参数"]
+    L -- "是" --> M["description = 显式值或 docstring"]
+    M --> N["归一化 task -> TaskConfig 并 validate_function"]
+    N --> O["标准化 callable class / staticmethod"]
+    O --> P["transform_context_annotations(fn)"]
+    P --> Q["再次 without_injected_parameters(fn)"]
+    Q --> R["TypeAdapter(wrapper_fn).json_schema()"]
+    R --> S["compress_schema(parameters, prune_titles=True)"]
+    S --> T["fn = validate_call(wrapper_fn)"]
+    T --> U["resolve_ui_mime_type(uri_template, mime_type)"]
+    U --> V["构造 FunctionResourceTemplate(uri_template, fn, parameters, mime_type, task_config, ...)"]
+
+    style A fill:#e3f2fd,color:#1e293b
+    style V fill:#e8f5e9,color:#1e293b
+    style ERR1 fill:#ffebee,color:#1e293b
+    style ERR2 fill:#ffebee,color:#1e293b
+    style ERR3 fill:#ffebee,color:#1e293b
+    style ERR4 fill:#ffebee,color:#1e293b
+    style ERR5 fill:#ffebee,color:#1e293b
+    style ERR6 fill:#ffebee,color:#1e293b

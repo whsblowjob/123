@@ -1,0 +1,36 @@
+classDiagram
+    class Exception {
+        <<builtin>>
+    }
+    class FastMCPError {
+        <<base>>
+    }
+    class ValidationError
+    class ResourceError
+    class ToolError
+    class PromptError
+    class AuthorizationError
+    class InvalidSignature
+    class ClientError
+    class NotFoundError
+    class DisabledError
+    class McpError {
+        <<from mcp SDK>>
+    }
+
+    Exception <|-- FastMCPError
+    Exception <|-- InvalidSignature
+    Exception <|-- ClientError
+    Exception <|-- NotFoundError
+    Exception <|-- DisabledError
+    Exception <|-- McpError
+    FastMCPError <|-- ValidationError
+    FastMCPError <|-- ResourceError
+    FastMCPError <|-- ToolError
+    FastMCPError <|-- PromptError
+    FastMCPError <|-- AuthorizationError
+
+    note for FastMCPError "直接传播\n不被mask_error_details影响"
+    note for McpError "`read_resource` / `render_prompt` 直接传播\n`call_tool` 通常包装为 ToolError"
+    note for DisabledError "在 MCP 适配层可转换为\nNotFoundError / McpError\n用于隐藏禁用状态"
+    note for ToolError "包装通用异常\n受mask_error_details控制"

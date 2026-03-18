@@ -1,0 +1,70 @@
+sequenceDiagram
+    participant Client as MCP 客户端
+    participant Server as FastMCP Server
+    participant Res as Resource / ResourceTemplate
+    participant TaskRouter as check_background_task()
+    participant FuncRes as FunctionResource.read()
+    participant FuncTpl as FunctionResourceTemplate.read()
+    participant UserFn as 用户函数
+    participant Convert as convert_result()
+
+    Client->>Server: resources/read {uri}
+
+    alt 静态资源 (URI 精确匹配)
+        Server->>Server: 查找 Resource
+        Server->>Res: resource._read(task_meta)
+    else 模板资源
+        Server->>Server: 遍历 ResourceTemplate
+        Server->>Server: template.matches(uri) → params
+        Server->>Res: template._read(uri, params, task_meta)
+    end
+
+    Res->>TaskRouter: check_background_task()
+    alt 后台执行
+        TaskRouter-->>Res: CreateTaskResult
+    else 同步执行
+        TaskRouter-->>Res: None
+
+        alt FunctionResource
+            Res->>FuncRes: read()
+            FuncRes->>UserFn: 调用包装后的 self.fn()
+            UserFn-->>FuncRes: result
+            opt result 是 Resource
+                FuncRes->>FuncRes: await result.read() [递归]
+            end
+            FuncRes-->>Res: str | bytes | ResourceResult
+        else FunctionResourceTemplate
+            Note over Res: 路径 / query 参数做运行时类型强制
+            Res->>FuncTpl: read(arguments=params)
+            FuncTpl->>UserFn: 调用包装后的 self.fn(**typed_kwargs)
+            UserFn-->>FuncTpl: result
+            FuncTpl-->>Res: str | bytes | ResourceResult
+        else 普通 ResourceTemplate
+            Res->>Res: create_resource(uri, params)
+            Res->>Res: resource.read()
+            Res-->>Res: str | bytes | ResourceResult
+        end
+
+        alt 当前对象是 Resource
+            Res->>Convert: convert_result(result)
+            alt result 是 ResourceResult
+                Convert-->>Res: 直接透传
+            else result 是 str | bytes
+                Convert-->>Res: ResourceResult([ResourceContent(result, mime_type=self.mime_type, meta=self.meta)])
+            else 其他类型
+                Convert-->>Res: ResourceResult(result)
+            end
+        else 当前对象是 ResourceTemplate
+            Res->>Convert: convert_result(result)
+            alt result 是 ResourceResult
+                Convert-->>Res: 直接透传
+            else 其他返回值
+                Convert-->>Res: ResourceResult(result)
+            end
+        end
+
+        Res-->>Server: ResourceResult
+    end
+
+    Server->>Server: ResourceResult.to_mcp_result(uri)
+    Server-->>Client: ReadResourceResult

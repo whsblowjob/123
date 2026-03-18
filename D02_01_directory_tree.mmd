@@ -1,0 +1,27 @@
+flowchart TB
+    ROOT["src/fastmcp/"]
+
+    ENTRY["顶层入口与配置<br/>__init__.py / decorators.py / dependencies.py<br/>exceptions.py / settings.py / mcp_config.py / telemetry.py"]
+
+    SERVER["server/ 服务端核心<br/>server.py / context.py / low_level.py"]
+    SERVER_DIRS["server 子目录<br/>mixins/ / providers/ / middleware/<br/>auth/ / tasks/ / transforms/"]
+    PROVIDERS["providers/ 子目录<br/>base.py / aggregate.py / local_provider/<br/>fastmcp_provider.py / proxy.py / openapi/"]
+
+    COMPONENTS["核心组件目录<br/>tools/ / resources/ / prompts/"]
+    TOOLS["tools/<br/>tool.py / function_tool.py<br/>function_parsing.py / tool_transform.py"]
+    RESOURCES["resources/<br/>resource.py / function_resource.py / template.py / types.py"]
+    PROMPTS["prompts/<br/>prompt.py / function_prompt.py"]
+    UTILS["utilities/ 共享工具库<br/>components.py / logging.py / types.py"]
+
+    SURFACE["外围目录<br/>client/ / cli/ / contrib/ / experimental/"]
+
+    ROOT --> ENTRY
+    ROOT --> SERVER
+    ROOT --> COMPONENTS
+    ROOT --> UTILS
+    ROOT --> SURFACE
+
+    SERVER --> SERVER_DIRS --> PROVIDERS
+    COMPONENTS --> TOOLS
+    COMPONENTS --> RESOURCES
+    COMPONENTS --> PROMPTS

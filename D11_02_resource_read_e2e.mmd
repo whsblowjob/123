@@ -1,0 +1,64 @@
+sequenceDiagram
+    participant C as MCP 客户端
+    participant LLS as FastMCP LowLevelServer
+    participant MOP as MCPOperationsMixin<br/>_read_resource_mcp
+    participant SRV as FastMCP<br/>read_resource
+    participant MW as 中间件链
+    participant CTX as Context
+    participant RES as Resource
+    participant FRES as FunctionResource
+    participant TMP as ResourceTemplate
+    participant FTMP as FunctionResourceTemplate
+
+    C->>LLS: ReadResourceRequest(uri)
+    LLS->>MOP: _read_resource_mcp(uri)
+    Note over MOP: 提取 version 与 task_meta
+    MOP->>SRV: read_resource(uri, version, task_meta)
+
+    SRV->>CTX: async with Context(fastmcp=self)
+    activate CTX
+    SRV->>MW: _run_middleware(on_read_resource)
+    MW->>SRV: read_resource(run_middleware=False)
+
+    alt 具体 Resource 命中
+        SRV->>SRV: get_resource(uri, version)
+        SRV->>RES: resource._read(task_meta)
+        alt 后台任务
+            RES-->>SRV: CreateTaskResult
+        else 前台执行
+            RES->>FRES: resource.read()
+            FRES->>FRES: 调用包装后的 self.fn()
+            FRES-->>RES: raw_value
+            RES->>RES: convert_result(raw_value)
+            RES-->>SRV: ResourceResult
+        end
+    else ResourceTemplate 命中
+        SRV->>SRV: get_resource_template(uri, version)
+        SRV->>TMP: template.matches(uri) -> params
+        SRV->>TMP: template._read(uri, params, task_meta)
+        alt 后台任务
+            TMP-->>SRV: CreateTaskResult
+        else FunctionResourceTemplate
+            TMP->>FTMP: _read(uri, params, task_meta)
+            FTMP->>FTMP: read(arguments=params) 直接调用函数路径
+            FTMP-->>SRV: ResourceResult
+        else 普通 ResourceTemplate
+            TMP->>TMP: create_resource(uri, params)
+            TMP->>TMP: resource.read()
+            TMP-->>SRV: ResourceResult
+        end
+    end
+
+    MW-->>SRV: result
+    SRV->>CTX: __aexit__()
+    deactivate CTX
+    SRV-->>MOP: ResourceResult | CreateTaskResult
+
+    alt CreateTaskResult
+        MOP-->>LLS: CreateTaskResult
+    else ResourceResult
+        MOP->>MOP: result.to_mcp_result(uri)
+        MOP-->>LLS: ReadResourceResult
+    end
+
+    LLS-->>C: JSON-RPC 响应

@@ -1,0 +1,29 @@
+flowchart TD
+    A["compress_schema(schema, prune_params, prune_titles, dereference)"] --> B{"dereference?"}
+    B -->|Yes| C["dereference_refs(schema)"]
+    C --> D{"$defs 有循环?"}
+    D -->|Yes| E["resolve_root_ref: 仅内联根级 $ref"]
+    D -->|No| F["jsonref.replace_refs 全量内联"]
+    F --> G["_merge_ref_siblings: 恢复丢失的 sibling 关键词"]
+    G --> H["删除 $defs"]
+    E --> I["resolve_root_ref(schema)"]
+    B -->|No| I
+    H --> I
+
+    I --> J{"prune_params?"}
+    J -->|Yes| K["逐个 _prune_param"]
+    K --> L["从 properties 删除参数"]
+    L --> M["从 required 列表删除"]
+    J -->|No| N["_single_pass_optimize"]
+    M --> N
+
+    N --> O["Phase 1: 遍历主 schema"]
+    O --> P["收集 $ref 引用到 root_refs"]
+    O --> Q["prune_titles → 删除 title"]
+
+    N --> R["Phase 2: 遍历 $defs"]
+    R --> S["构建 def_dependencies 图"]
+
+    N --> T["Phase 3: is_def_used() DFS"]
+    T --> U["删除未引用的 $defs"]
+    U --> V["返回优化后的 schema"]

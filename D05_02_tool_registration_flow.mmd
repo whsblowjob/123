@@ -1,0 +1,64 @@
+flowchart TB
+    subgraph ROW1["上半部分"]
+        direction LR
+
+        subgraph S1["阶段 1：工具来源"]
+            direction TB
+            A["用户函数<br/>def my_func(...)"] --> B{"使用独立 @tool 装饰?"}
+            B -- "是" --> C["@tool 装饰器<br/>(function_tool.py)"]
+            C --> D{"decorator_mode?"}
+            D -- "function mode (默认)" --> E["附加 ToolMeta<br/>到 fn.__fastmcp__"]
+            D -- "object mode (已弃用)" --> F["直接构造 FunctionTool"]
+            E --> G["返回原始函数<br/>(携带 __fastmcp__)"]
+            B -- "否" --> H["裸函数"]
+        end
+
+        subgraph S2["阶段 2：注册入口"]
+            direction TB
+            I["server.add_tool(fn)<br/>或 server.tool()(fn)"]
+            J["LocalProvider.add_tool()<br/>或 add_tool()"]
+            K{"已经是 Tool 实例?"}
+            L{"有 __fastmcp__ / ToolMeta?"}
+            I --> J --> K
+            K -- "否" --> L
+        end
+    end
+
+    subgraph ROW2["下半部分"]
+        direction LR
+
+        subgraph S3["阶段 3：归一化与建模"]
+            direction TB
+            M["读取 ToolMeta<br/>展开 name/version/..."]
+            N["Tool.from_function(fn, ...)<br/>委托给 FunctionTool.from_function()"]
+            O["ParsedFunction.from_function(fn)"]
+            P["transform_context_annotations()"]
+            Q["without_injected_parameters()"]
+            R["get_cached_typeadapter()"]
+            S["json_schema()<br/>→ compress_schema()"]
+            T["输出 Schema 生成<br/>(replace_type → _WrappedResult)"]
+            U["返回 ParsedFunction"]
+            N --> O --> P --> Q --> R --> S --> T --> U
+        end
+
+        subgraph S4["阶段 4：组件落库"]
+            direction TB
+            V["构造 FunctionTool 实例"]
+            W["LocalProvider._add_component(tool)<br/>key = tool.key<br/>存入 _components"]
+            V --> W
+        end
+    end
+
+    G --> I
+    H --> I
+    F --> I
+    K -- "是" --> W
+    L -- "是" --> M
+    L -- "否" --> N
+    M --> N
+    U --> V
+
+    style A fill:#e1f5fe,color:#1e293b
+    style W fill:#c8e6c9,color:#1e293b
+    style E fill:#fff9c4,color:#1e293b
+    style O fill:#f3e5f5,color:#1e293b

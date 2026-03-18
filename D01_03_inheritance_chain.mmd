@@ -1,0 +1,71 @@
+classDiagram
+    class Provider {
+        +_transforms: list~Transform~
+        +_list_tools() list~Tool~
+        +_get_tool(name) Tool | None
+        +_list_resources() list~Resource~
+        +_get_resource(uri) Resource | None
+        +_list_resource_templates() list~ResourceTemplate~
+        +_get_resource_template(uri) ResourceTemplate | None
+        +_list_prompts() list~Prompt~
+        +_get_prompt(name) Prompt | None
+        +add_transform(transform)
+        +list_tools() list~Tool~
+        +get_tool(name) Tool | None
+        +list_resources() list~Resource~
+        +get_resource(uri) Resource | None
+        +list_resource_templates() list~ResourceTemplate~
+        +get_resource_template(uri) ResourceTemplate | None
+        +list_prompts() list~Prompt~
+        +get_prompt(name) Prompt | None
+    }
+
+    class AggregateProvider {
+        +providers: list~Provider~
+        +add_provider(provider, namespace)
+        +_list_tools() list~Tool~
+        +_get_tool(name) Tool | None
+    }
+
+    class LifespanMixin {
+        +docket: Docket | None
+        +_docket_lifespan()
+        +_lifespan_manager()
+        +_setup_task_protocol_handlers()
+    }
+
+    class MCPOperationsMixin {
+        +_setup_handlers()
+        +_list_tools_mcp()
+        +_call_tool_mcp()
+        +_list_resources_mcp()
+        +_list_resource_templates_mcp()
+        +_read_resource_mcp()
+        +_list_prompts_mcp()
+        +_get_prompt_mcp()
+    }
+
+    class TransportMixin {
+        +run(transport)
+        +run_async(transport)
+        +run_stdio_async()
+        +run_http_async(host, port)
+        +http_app() StarletteWithLifespan
+        +custom_route(path, methods)
+    }
+
+    class FastMCP {
+        +name: str
+        +instructions: str
+        +_local_provider: LocalProvider
+        +_mcp_server: LowLevelServer
+        +tool() decorator
+        +resource() decorator
+        +prompt() decorator
+    }
+
+    Provider <|-- AggregateProvider
+    AggregateProvider <|-- FastMCP
+    LifespanMixin <|-- FastMCP
+    MCPOperationsMixin <|-- FastMCP
+    TransportMixin <|-- FastMCP

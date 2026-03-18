@@ -1,0 +1,18 @@
+flowchart TD
+    A["ResourceContent(content, mime_type)"] --> B{"content 类型?"}
+
+    B -->|str| C["normalized = content\nmime_type 默认 text/plain"]
+    B -->|bytes| D["normalized = content\nmime_type 默认 application/octet-stream"]
+    B -->|其他 dict/list/BaseModel| E["pydantic_core.to_json(fallback=str)\nmime_type 默认 application/json"]
+
+    C --> F["to_mcp_resource_contents(uri)"]
+    D --> F
+    E --> F
+
+    F --> G{"content 是 str?"}
+    G -->|Yes| H["TextResourceContents\nuri + text + mimeType"]
+    G -->|No bytes| I["base64.b64encode(content)\nBlobResourceContents\nuri + blob + mimeType"]
+
+    H --> J["ResourceResult.to_mcp_result(uri)"]
+    I --> J
+    J --> K["ReadResourceResult(contents=...)"]

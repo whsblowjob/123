@@ -1,0 +1,30 @@
+flowchart TD
+    A["FunctionPrompt.from_function(fn, metadata?, kwargs)"] --> B{"metadata 与独立参数同时存在?"}
+    B -- "是" --> ERR1["抛出 TypeError"]
+    B -- "否" --> C["缺失 metadata 时用 kwargs 构造 PromptMeta"]
+    C --> D["解析 func_name"]
+    D --> E{"名称是 <lambda>?"}
+    E -- "是" --> ERR2["抛出 ValueError"]
+    E -- "否" --> F["inspect.signature(fn)"]
+    F --> G{"存在 *args 或 **kwargs?"}
+    G -- "是" --> ERR3["抛出 ValueError"]
+    G -- "否" --> G2["description = metadata.description 或 docstring"]
+    G2 --> H["归一化 task -> TaskConfig 并 validate_function"]
+    H --> I["标准化 callable class / staticmethod"]
+    I --> J["transform_context_annotations(fn)"]
+    J --> K["wrapped_fn = without_injected_parameters(fn)"]
+    K --> L["TypeAdapter(wrapped_fn).json_schema()"]
+    L --> M["compress_schema(parameters, prune_titles=True)"]
+    M --> N["遍历 parameters.properties 构造 PromptArgument"]
+    N --> O{"参数注解是非 str 类型?"}
+    O -- "是" --> P["为 description 追加紧凑 JSON Schema 提示"]
+    O -- "否" --> Q["保持原描述"]
+    P --> R["记录 required 标记"]
+    Q --> R
+    R --> S["构造 FunctionPrompt(name, arguments, fn=wrapped_fn, task_config, auth, ...)"]
+
+    style A fill:#e3f2fd,color:#1e293b
+    style S fill:#e8f5e9,color:#1e293b
+    style ERR1 fill:#ffebee,color:#1e293b
+    style ERR2 fill:#ffebee,color:#1e293b
+    style ERR3 fill:#ffebee,color:#1e293b

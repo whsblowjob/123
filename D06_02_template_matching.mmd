@@ -1,0 +1,29 @@
+flowchart TD
+    A["客户端请求 URI<br/>例: weather://beijing/current?units=celsius"] --> B["match_uri_template(uri, template)"]
+
+    B --> C["1. 拆分 URI<br/>path = 'weather://beijing/current'<br/>query = 'units=celsius'"]
+
+    C --> D["2. build_regex(template)<br/>模板: weather://{city}/current{?units}"]
+
+    D --> D1["移除查询参数语法<br/>'weather://{city}/current'"]
+    D1 --> D2["分割模板为段"]
+    D2 --> D3{"{var} 还是 {var*}?"}
+    D3 -- "{city}" --> D4["(?P<city>[^/]+)"]
+    D3 -- "{path*}" --> D5["(?P<path>.+)"]
+    D4 --> D6["组装正则<br/>^weather://(?P<city>[^/]+)/current$"]
+    D5 --> D6
+
+    D6 --> E["3. regex.match(uri_path)"]
+    E --> F{"匹配成功?"}
+    F -- "否" --> G["返回 None"]
+    F -- "是" --> H["提取路径参数<br/>params = {city: 'beijing'}"]
+
+    H --> I{"有查询字符串?"}
+    I -- "否" --> L["返回 params"]
+    I -- "是" --> J["4. extract_query_params(template)<br/>查询参数集合 = {units}"]
+    J --> K["5. parse_qs(query_string)<br/>合并到 params<br/>params = {city: 'beijing', units: 'celsius'}"]
+    K --> L
+
+    style A fill:#e1f5fe,color:#1e293b
+    style L fill:#c8e6c9,color:#1e293b
+    style G fill:#ffcdd2,color:#1e293b

@@ -1,0 +1,59 @@
+flowchart LR
+    subgraph L1["第 1 层 · 用户 API"]
+        direction TB
+        API_DEC["@mcp.tool<br/>@mcp.resource<br/>@mcp.prompt"]
+        API_EXEC["call_tool<br/>read_resource<br/>render_prompt"]
+        API_CTX["Context 请求上下文"]
+        API_DEC --- API_EXEC --- API_CTX
+    end
+
+    subgraph L2["第 2 层 · 组件模型"]
+        direction TB
+        COMP["FastMCPComponent 基类"]
+        TOOL["Tool → FunctionTool"]
+        RES["Resource → FunctionResource"]
+        TMPL["ResourceTemplate"]
+        PROMPT["Prompt → FunctionPrompt"]
+        COMP --- TOOL
+        COMP --- RES
+        COMP --- TMPL
+        COMP --- PROMPT
+    end
+
+    subgraph L3["第 3 层 · Provider"]
+        direction TB
+        LP["LocalProvider 本地存储"]
+        AGG["AggregateProvider 组合器"]
+        FMP["FastMCPProvider 嵌套服务器"]
+        PROXY["ProxyProvider 远程代理"]
+        TRANS["Transform / Namespace / Visibility"]
+        LP --- AGG
+        AGG --- FMP
+        AGG --- PROXY
+        AGG --- TRANS
+    end
+
+    subgraph L4["第 4 层 · MCP 协议"]
+        direction TB
+        LLS["LowLevelServer<br/>继承 mcp SDK Server"]
+        MSS["MiddlewareServerSession"]
+        HANDLERS["_setup_handlers<br/>协议处理器注册"]
+        WIRE["Wire-format<br/>CallToolResult / ReadResourceResult / GetPromptResult"]
+        LLS --- MSS --- HANDLERS --- WIRE
+    end
+
+    subgraph L5["第 5 层 · 传输"]
+        direction TB
+        STDIO["stdio<br/>(stdin/stdout)"]
+        SSE["SSE<br/>(Server-Sent Events)"]
+        SHTTP["streamable-http<br/>(HTTP 流式会话)"]
+        STDIO --- SSE --- SHTTP
+    end
+
+    L1 --> L2 --> L3 --> L4 --> L5
+
+    style L1 fill:#dbeafe,stroke:#2563eb,color:#1e293b
+    style L2 fill:#f0fdf4,stroke:#059669,color:#1e293b
+    style L3 fill:#fdf4ff,stroke:#7c3aed,color:#1e293b
+    style L4 fill:#fef3c7,stroke:#d97706,color:#1e293b
+    style L5 fill:#fee2e2,stroke:#dc2626,color:#1e293b

@@ -1,0 +1,27 @@
+flowchart TD
+    A["_call_tool_mcp(key, arguments)"] --> B["尝试读取 server._mcp_server.request_context"]
+    B --> O{"request_context 不可用?"}
+    O -- "是" --> P["吞掉 AttributeError / LookupError<br/>继续走无版本无任务分支"]
+    O -- "否" --> C{"ctx.meta 中有 fastmcp.version?"}
+    P --> I["version = None"]
+    C -- "是" --> D["version_str = _meta.fastmcp.version"]
+    C -- "否" --> E["version_str = None"]
+    D --> F{"ctx.experimental.is_task?"}
+    E --> F
+    F -- "是" --> G["从 ctx.experimental.task_metadata 提取 ttl<br/>构造 TaskMeta(ttl=...)"]
+    F -- "否" --> H["task_meta = None"]
+    G --> I["version = VersionSpec(eq=version_str) 或 None"]
+    H --> I
+    I --> J["server.call_tool(key, arguments, version=version, task_meta=task_meta)"]
+    J --> K{"结果是 CreateTaskResult?"}
+    K -- "是" --> L["直接返回任务创建结果"]
+    K -- "否" --> M["result.to_mcp_result()"]
+    M --> N["返回 list[ContentBlock] | tuple[...] | CallToolResult"]
+
+    J --> Q{"抛出 DisabledError / NotFoundError?"}
+    Q -- "是" --> R["统一转成 NotFoundError('Unknown tool')"]
+
+    style A fill:#e3f2fd,color:#1e293b
+    style N fill:#e8f5e9,color:#1e293b
+    style L fill:#e8f5e9,color:#1e293b
+    style R fill:#ffebee,color:#1e293b

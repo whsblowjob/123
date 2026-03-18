@@ -1,0 +1,50 @@
+flowchart TB
+    subgraph ROW1["测试模式 · 第一排"]
+        direction LR
+
+        subgraph P1["模式1: 直接服务端调用"]
+            direction TB
+            T1["FastMCP('test')"] --> T2["@server.tool 注册"]
+            T2 --> T3["await server.call_tool('name', args)"]
+            T3 --> T4["断言 ToolResult / content"]
+            style T1 fill:#1a3c1a,stroke:#4caf50,color:#fff
+        end
+
+        subgraph P2["模式2: 直接组件实例化"]
+            direction TB
+            T5["Tool.from_function(fn)"] --> T6["await tool.run(args)"]
+            T6 --> T7["断言 ToolResult"]
+            style T5 fill:#1a1a3c,stroke:#42a5f5,color:#fff
+        end
+    end
+
+    subgraph ROW2["测试模式 · 第二排"]
+        direction LR
+
+        subgraph P3["模式3: Context 模拟"]
+            direction TB
+            T8["Context(fastmcp=server)"] --> T9["set_context(ctx)"]
+            T9 --> T10["在上下文块内测试"]
+            T10 --> T11["依赖解析时<br/>CurrentContext() 可解析到 ctx"]
+            style T8 fill:#3c1a1a,stroke:#ef5350,color:#fff
+        end
+
+        subgraph P4["模式4: 传输层集成"]
+            direction TB
+            T12["server.http_app()"] --> T13["向 ASGI app 发送请求"]
+            T13 --> T14["覆盖 transport / auth / middleware"]
+            T14 --> T15["验证完整 HTTP/MCP 边界"]
+            style T12 fill:#3c3c1a,stroke:#ffeb3b,color:#fff
+        end
+    end
+
+    subgraph Coverage["测试覆盖重点"]
+        direction LR
+        C1["tools/<br/>函数解析 / 超时 / 变换"]
+        C2["resources/<br/>模板匹配 / 类型强制"]
+        C3["server/<br/>中间件 / 认证 / 上下文"]
+        C4["transport / integration<br/>端到端流程"]
+    end
+
+    ROW1 --> Coverage
+    ROW2 --> Coverage

@@ -1,0 +1,76 @@
+flowchart TB
+    A["FastMCP 执行路径中的异常"] --> B{"异常类型判断"}
+
+    subgraph DIRECT["A. 直接传播"]
+        direction LR
+        C["FastMCPError<br/>直接传播"]
+        D["ValidationError /<br/>PydanticValidationError<br/>直接传播"]
+        C2{"McpError<br/>操作类型?"}
+        C2 -- "read_resource / render_prompt" --> C3["直接传播"]
+        C2 -- "call_tool（tool._run() 内）" --> C4["进入 ToolError 包装"]
+        C2 -- "call_tool（middleware 提前抛出）" --> C3
+    end
+
+    subgraph HTTP_WRAP["B. 上游限流 / 超时包装"]
+        direction LR
+
+        subgraph RATE["429 分支"]
+            direction TB
+            E{"httpx.HTTPStatusError 429<br/>操作类型?"}
+            E -- "call_tool" --> H["ToolError<br/>Rate limited by upstream API,<br/>please retry later"]
+            E -- "read_resource" --> I["ResourceError<br/>Rate limited by upstream API,<br/>please retry later"]
+            E -- "render_prompt" --> J["无专门分支<br/>进入通用 PromptError 包装"]
+        end
+
+        subgraph TIMEOUT["Timeout 分支"]
+            direction TB
+            F{"httpx.TimeoutException<br/>操作类型?"}
+            F -- "call_tool" --> K["ToolError<br/>Upstream request timed out,<br/>please retry"]
+            F -- "read_resource" --> L["ResourceError<br/>Upstream request timed out,<br/>please retry"]
+            F -- "render_prompt" --> J
+        end
+    end
+
+    subgraph GENERIC["C. 通用异常包装"]
+        direction LR
+        M{"call_tool<br/>mask_error_details?"}
+        N{"read_resource<br/>mask_error_details?"}
+        O{"render_prompt<br/>mask_error_details?"}
+        M -- "True" --> P["ToolError<br/>Error calling tool name"]
+        M -- "False" --> Q["ToolError<br/>Error calling tool name: {e}"]
+        N -- "True" --> R["ResourceError<br/>Error reading resource uri"]
+        N -- "False" --> S["ResourceError<br/>Error reading resource uri: {e}"]
+        O -- "True" --> T["PromptError<br/>Error rendering prompt name"]
+        O -- "False" --> U["PromptError<br/>Error rendering prompt name: {e}"]
+    end
+
+    B -->|FastMCPError| C
+    B -->|McpError| C2
+    B -->|ValidationError / PydanticValidationError| D
+    B -->|httpx.HTTPStatusError 429| E
+    B -->|httpx.TimeoutException| F
+    B -->|其他 Exception| G["按操作类型进入通用包装"]
+
+    C4 --> M
+    G --> M
+    G --> N
+    G --> O
+    J --> O
+
+    V["上抛到 MCP 适配层 / JSON-RPC 错误响应"]
+    C --> V
+    C3 --> V
+    D --> V
+    H --> V
+    I --> V
+    K --> V
+    L --> V
+    P --> V
+    Q --> V
+    R --> V
+    S --> V
+    T --> V
+    U --> V
+
+    W["DisabledError 不属于用户函数异常翻译主路径<br/>在 MCP 适配层会被转换为<br/>NotFoundError / McpError<br/>以隐藏禁用状态"]
+    W -.-> V

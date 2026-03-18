@@ -1,0 +1,45 @@
+graph TD
+    INIT["FastMCP.__init__()"]
+
+    INIT --> CHECK["_check_removed_kwargs(kwargs)<br/>检查 v3 已移除参数"]
+    CHECK --> SUPER["super().__init__()<br/>AggregateProvider 初始化<br/>providers=[], _transforms=[]"]
+
+    SUPER --> CONFIG["配置存储"]
+    CONFIG --> C1["_on_duplicate = on_duplicate or 'warn'"]
+    CONFIG --> C2["_support_tasks_by_default = tasks if tasks is not None else False"]
+
+    CONFIG --> STATE["状态存储初始化"]
+    STATE --> S1["_state_storage = session_state_store or MemoryStore()"]
+    STATE --> S2["_state_store = PydanticAdapter[StateValue]<br/>collection='fastmcp_state'"]
+
+    STATE --> PROV["Provider 注册"]
+    PROV --> P1["_local_provider = LocalProvider(on_duplicate=_on_duplicate)"]
+    PROV --> P2["add_provider(_local_provider) → 第一个 Provider"]
+    PROV --> P3["add_provider(p) for p in providers"]
+
+    PROV --> TRAN["Transform 注册<br/>add_transform(t) for t in transforms"]
+
+    TRAN --> MISC["其他配置"]
+    MISC --> C3["_mask_error_details"]
+    MISC --> C4["_list_page_size"]
+    MISC --> C5["lifespan 处理"]
+
+    MISC --> LLS["创建 LowLevelServer"]
+    LLS --> L1["_mcp_server = LowLevelServer(<br/>  fastmcp=self,<br/>  name=name or generate_name(),<br/>  version=_coerce_version(version) or fastmcp.__version__,<br/>  instructions=instructions,<br/>  lifespan=_lifespan_proxy(self))"]
+
+    LLS --> AUTH["self.auth = auth"]
+
+    AUTH --> TOOLS["注册初始工具<br/>for tool in tools:<br/>  if not isinstance(tool, Tool): Tool.from_function(tool)<br/>  self.add_tool(tool)"]
+
+    TOOLS --> STRICT["strict_input_validation = 显式参数<br/>或 fastmcp.settings.strict_input_validation"]
+
+    STRICT --> MW["中间件设置<br/>self.middleware = list(middleware or [])<br/>if dereference_schemas: append DereferenceRefsMiddleware()"]
+
+    MW --> SETUP["self._setup_handlers()<br/>注册 MCP 协议处理器"]
+
+    SETUP --> SAMPLING["sampling_handler 配置<br/>sampling_handler_behavior = 'fallback'(默认)"]
+
+    style INIT fill:#2563eb,color:#fff
+    style PROV fill:#059669,color:#fff
+    style LLS fill:#7c3aed,color:#fff
+    style SETUP fill:#dc2626,color:#fff

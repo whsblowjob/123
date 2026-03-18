@@ -1,0 +1,72 @@
+flowchart TB
+    subgraph ROW1["上半部分"]
+        direction LR
+
+        subgraph S1["阶段 1：校验与归一化"]
+            direction TB
+            A["fn: Callable"] --> B{"validate?"}
+            B -->|Yes| C["inspect.signature(fn)"]
+            C --> D{"*args / **kwargs?"}
+            D -->|Yes| ERR1["❌ ValueError"]
+            D -->|No| E{"exclude_args 检查"}
+            E -->|参数不存在或无默认值| ERR2["❌ ValueError"]
+            E -->|OK| F["收集 fn_name / fn_doc"]
+            B -->|No| F
+
+            F --> G{"callable class?"}
+            G -->|Yes| H["fn = fn.__call__"]
+            G -->|No| I{"staticmethod?"}
+            I -->|Yes| J["fn = fn.__func__"]
+            I -->|No| K["保持当前 fn"]
+            H --> L["transform_context_annotations(fn)"]
+            J --> L
+            K --> L
+        end
+
+        subgraph S2["阶段 2：输入 Schema"]
+            direction TB
+            L --> M["without_injected_parameters(fn)"]
+            M --> N{"exclude_args?"}
+            N -->|Yes| O["create_function_without_params(<br/>wrapper, exclude_args)"]
+            N -->|No| P["直接使用 wrapper_fn"]
+            O --> Q["get_cached_typeadapter(wrapper_fn)"]
+            P --> Q
+            Q --> R["type_adapter.json_schema()"]
+            R --> S["compress_schema(input_schema)"]
+            S --> T["input_schema 完成"]
+        end
+    end
+
+    subgraph ROW2["下半部分"]
+        direction LR
+
+        subgraph S3["阶段 3：输出 Schema"]
+            direction TB
+            T --> U["获取返回类型注解"]
+            U --> V{"返回类型为<br/>empty / None / Any?"}
+            V -->|Yes| W["output_schema = None"]
+            V -->|No| X["replace_type()<br/>Image / Audio / File / ToolResult<br/>TextContent / ImageContent / AudioContent<br/>ResourceLink / EmbeddedResource<br/>→ _UnserializableType"]
+            X --> Y["get_cached_typeadapter(clean_output_type)"]
+            Y --> Z{"json_schema(mode=serialization)"}
+            Z -->|PydanticSchemaGenerationError<br/>含 _UnserializableType| W
+            Z -->|PydanticSchemaGenerationError<br/>不含 _UnserializableType| ZZ["debug 日志后<br/>output_schema = None"]
+            ZZ --> W
+            Z -->|成功| AA{"_is_object_schema?"}
+            AA -->|No| AB["_WrappedResult[T] 包装<br/>+ x-fastmcp-wrap-result"]
+            AA -->|Yes| AC["直接使用 base_schema"]
+            AB --> AD["compress_schema(output_schema)"]
+            AC --> AD
+            AD --> AE["output_schema 完成"]
+        end
+
+        subgraph S4["阶段 4：返回结果"]
+            direction TB
+            W --> AF["返回 ParsedFunction(<br/>fn, name, description,<br/>input_schema, output_schema)"]
+            AE --> AF
+        end
+    end
+
+    style A fill:#e3f2fd,color:#1e293b
+    style AF fill:#e8f5e9,color:#1e293b
+    style ERR1 fill:#ffebee,color:#1e293b
+    style ERR2 fill:#ffebee,color:#1e293b

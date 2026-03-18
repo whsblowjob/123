@@ -1,0 +1,29 @@
+flowchart TD
+    A["Tool.from_function(fn, ...)"] --> B["委托给 FunctionTool.from_function(fn, metadata?, kwargs)"]
+    B --> C{"同时传 metadata 与独立参数?"}
+    C -- "是" --> ERR1["抛出 TypeError"]
+    C -- "否" --> D{"metadata 缺失?"}
+    D -- "是" --> E["用 kwargs 构造 ToolMeta"]
+    D -- "否" --> F["直接使用 metadata"]
+    E --> G["检查弃用参数: serializer / exclude_args"]
+    F --> G
+    G --> H["ParsedFunction.from_function(fn, exclude_args)"]
+    H --> I["得到 name / description / input_schema / output_schema / return_type"]
+    I --> J{"名称是 <lambda>?"}
+    J -- "是" --> ERR2["抛出 ValueError"]
+    J -- "否" --> K["归一化 task -> TaskConfig"]
+    K --> L["task_config.validate_function(fn, func_name)"]
+    L --> M{"output_schema 是 NotSet?"}
+    M -- "是" --> N["采用 parsed_fn.output_schema"]
+    M -- "否" --> O["采用 metadata.output_schema"]
+    N --> P{"final_output_schema 是否为 object 或 None?"}
+    O --> P
+    P -- "否" --> ERR3["抛出 ValueError: MCP 只接受 object 输出 schema"]
+    P -- "是" --> Q["构造 FunctionTool(fn=parsed_fn.fn, parameters=input_schema, output_schema=final_output_schema, ...)"]
+    Q --> R["后续由 list_tools / call_tool 统一消费"]
+
+    style A fill:#e3f2fd,color:#1e293b
+    style Q fill:#e8f5e9,color:#1e293b
+    style ERR1 fill:#ffebee,color:#1e293b
+    style ERR2 fill:#ffebee,color:#1e293b
+    style ERR3 fill:#ffebee,color:#1e293b

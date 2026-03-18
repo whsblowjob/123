@@ -1,0 +1,124 @@
+classDiagram
+    class FastMCPComponent {
+        +name: str
+        +version: str | None
+        +title: str | None
+        +description: str | None
+        +icons: list[Icon] | None
+        +tags: set[str]
+        +meta: dict | None
+        +task_config: TaskConfig
+    }
+
+    class Resource {
+        +KEY_PREFIX = "resource"
+        +uri: AnyUrl
+        +name: str
+        +mime_type: str
+        +annotations: Annotations | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +read() str | bytes | ResourceResult
+        +_read(task_meta) ResourceResult | CreateTaskResult
+        +convert_result(raw_value) ResourceResult
+        +to_mcp_resource() SDKResource
+    }
+
+    class FunctionResource {
+        +fn: Callable
+        +from_function(fn, uri, ...) FunctionResource
+        +read() str | bytes | ResourceResult
+    }
+
+    class TextResource {
+        +text: str
+        +read() ResourceResult
+    }
+
+    class BinaryResource {
+        +data: bytes
+        +read() ResourceResult
+    }
+
+    class FileResource {
+        +path: Path
+        +is_binary: bool
+        +read() ResourceResult
+    }
+
+    class HttpResource {
+        +url: str
+        +read() ResourceResult
+    }
+
+    class DirectoryResource {
+        +path: Path
+        +recursive: bool
+        +pattern: str | None
+        +read() ResourceResult
+    }
+
+    class ResourceTemplate {
+        +KEY_PREFIX = "template"
+        +uri_template: str
+        +mime_type: str
+        +parameters: dict[str, Any]
+        +annotations: Annotations | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +matches(uri) dict | None
+        +read(arguments) str | bytes | ResourceResult
+        +_read(uri, params, task_meta)
+        +create_resource(uri, params) Resource
+        +to_mcp_template() SDKResourceTemplate
+    }
+
+    class FunctionResourceTemplate {
+        +fn: Callable
+        +from_function(fn, uri_template, ...) FunctionResourceTemplate
+        +read(arguments) str | bytes | ResourceResult
+        +_read(uri, params, task_meta)
+    }
+
+    class ResourceContent {
+        +content: str | bytes
+        +mime_type: str | None
+        +meta: dict | None
+        +to_mcp_resource_contents(uri)
+    }
+
+    class ResourceResult {
+        +contents: list[ResourceContent]
+        +meta: dict | None
+        +to_mcp_result(uri) ReadResourceResult
+    }
+
+    class ResourceMeta {
+        <<frozen dataclass>>
+        +type: "resource"
+        +uri: str
+        +name: str | None
+        +version: str | int | None
+        +title: str | None
+        +description: str | None
+        +icons: list[Icon] | None
+        +mime_type: str | None
+        +tags: set[str] | None
+        +annotations: Annotations | None
+        +meta: dict | None
+        +task: bool | TaskConfig | None
+        +auth: AuthCheck | list[AuthCheck] | None
+        +enabled: bool
+    }
+
+    FastMCPComponent <|-- Resource
+    FastMCPComponent <|-- ResourceTemplate
+    Resource <|-- FunctionResource
+    Resource <|-- TextResource
+    Resource <|-- BinaryResource
+    Resource <|-- FileResource
+    Resource <|-- HttpResource
+    Resource <|-- DirectoryResource
+    ResourceTemplate <|-- FunctionResourceTemplate
+
+    Resource ..> ResourceResult : read() / _read() 返回
+    ResourceResult *-- ResourceContent : contents
+    FunctionResource ..> ResourceMeta : 由装饰器创建

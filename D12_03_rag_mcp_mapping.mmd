@@ -1,0 +1,36 @@
+flowchart LR
+    Note["扩展示意<br/>非仓库内置能力"]:::note
+
+    subgraph FastMCP["FastMCP 原语"]
+        FM1["Tool\n@server.tool"]
+        FM2["Resource\n@server.resource"]
+        FM3["ResourceTemplate\nURI 模板"]
+        FM4["Context\n请求上下文"]
+        FM5["Lifespan\n生命周期"]
+        FM6["Provider\n组件源"]
+        FM7["Middleware\n中间件"]
+        FM8["Background Task\ntask=True"]
+    end
+
+    subgraph RAG["可映射的 RAG 场景"]
+        R1["搜索 / 生成 / 重排\n作为 Tool 动作"]
+        R2["知识库读取\n作为 Resource 暴露"]
+        R3["参数化查询\n作为 ResourceTemplate"]
+        R4["注入 embedding 模型 / 检索器 / DB 连接\n可经 Context / DI 提供"]
+        R5["初始化向量库 / 加载模型\n可经 Lifespan 管理"]
+        R6["多数据源 / 多后端\n可由 Provider 组合"]
+        R7["引用追踪 / 结果过滤 / 缓存\n可由 Middleware / Transform 介入"]
+        R8["异步索引构建 / 大批量处理\n可用 Background Task"]
+    end
+
+    Note --> FM1
+    FM1 --> R1
+    FM2 --> R2
+    FM3 --> R3
+    FM4 --> R4
+    FM5 --> R5
+    FM6 --> R6
+    FM7 --> R7
+    FM8 --> R8
+
+    classDef note fill:#fff3cd,stroke:#e0a800,color:#533f03

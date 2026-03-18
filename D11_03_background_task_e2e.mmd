@@ -1,0 +1,53 @@
+sequenceDiagram
+    participant C as MCP 客户端
+    participant SRV as FastMCP
+    participant TOOL as 组件执行入口
+    participant TASK as submit_to_docket
+    participant DK as Docket
+    participant Store as Docket backend
+    participant W as Docket Worker
+    participant DCTX as _CurrentContext
+    participant FN as 已注册 callable
+
+    Note over C,FN: === 阶段1：任务提交 ===
+
+    C->>SRV: tools/call 或 resources/read (_meta.task=true)
+    SRV->>TOOL: 组件执行入口(task_meta)
+    TOOL->>TASK: check_background_task() / submit_to_docket()
+    TASK->>TASK: register_task_session(session_id, session)
+    TASK->>Store: 保存 access_token 快照
+    TASK->>Store: 保存 origin_request_id
+    TASK->>DK: component.add_to_docket(...)
+    DK->>Store: 添加任务到队列
+    TASK-->>SRV: CreateTaskResult(task=Task(taskId=server_task_id, ...))
+    SRV-->>C: CreateTaskResult(task=Task(taskId=server_task_id, ...))
+
+    Note over C,FN: === 阶段2：后台执行 ===
+
+    W->>Store: 拉取任务
+    W->>W: 按 fn_key 查找已注册 callable
+
+    W->>DCTX: _CurrentContext.__aenter__()
+    activate DCTX
+    DCTX->>DCTX: 恢复 session / server_task_id / origin_request_id
+    DCTX->>Store: 恢复 access_token 快照
+    DCTX-->>W: ctx 就绪
+
+    W->>FN: 执行已注册 callable
+    FN->>Store: 可选写入 progress / input_required / result
+    FN-->>W: result
+
+    W->>DCTX: __aexit__()
+    deactivate DCTX
+    W->>Store: 保存结果并更新状态 completed / failed
+
+    Note over C,FN: === 阶段3：状态与结果 ===
+
+    C->>SRV: tasks/get(server_task_id)
+    SRV->>Store: 读取任务状态
+    SRV-->>C: GetTaskResult(status=...)
+
+    C->>SRV: tasks/result(server_task_id)
+    SRV->>Store: 读取已完成结果
+    SRV->>SRV: tasks_result_handler() → convert_result()
+    SRV-->>C: 最终结果(CallToolResult / ReadResourceResult / GetPromptResult)
